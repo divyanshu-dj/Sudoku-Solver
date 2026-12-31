@@ -3,60 +3,40 @@ import axios from 'axios'
 const client = (import.meta.env.VITE_BACKEND_URL || 'https://sudoku-solver-egtr.onrender.com').replace(/\/+$/, '')
 
 export type Algorithm = 'bitmask' | 'mrv' | 'dlx'
+export type Reader = 'v1' | 'v2'
 
-export const predictGrid = async (file: File) => {
+export interface Reading {
+  grid: number[][]
+  version: Reader
+  rotation?: number
+  consistent?: boolean
+  lowConfidenceCells?: [number, number][]
+  suggestions?: {row: number, col: number, previous: number, digit: number}[]
+}
+
+export const predictGrid = async (file: File, version: Reader): Promise<Reading> => {
+  const form = new FormData()
+  form.append('file', file)
+  form.append('version', version)
   try {
-    const formData = new FormData()
-    formData.append('file', file)
-    
-    const response = await axios(`${client}/predict`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'multipart/form-data'
-      },
-      data: formData
-    });
-    
-    const data = response.data;
-    if (!Array.isArray(data?.grid)) {
-      console.error('Invalid API response:', data);
-      throw new Error('Invalid API response');
+    const { data } = await axios.post(`${client}/predict`, form)
+    if (data?.error) throw new Error(data.error)
+    if (!Array.isArray(data?.grid) || data.version !== version) {
+      throw new Error('The requested reader is unavailable. Try again or enter the clues manually.')
     }
-
-    return { 
-      grid: data.grid,
-      lowConfidenceCells: data.lowConfidenceCells || []
-    }
+    return data
   } catch (error) {
-    console.error('Error in prediction:', error);
-    throw error;
+    if (axios.isAxiosError(error)) {
+      throw new Error(error.response?.data?.error || 'Could not read the photo. Please try again.')
+    }
+    throw error
   }
-};
+}
 
 export const solveGrid = async (grid: Array<Array<number | null>>, algorithm: Algorithm) => {
-  try {
-    const response = await axios(`${client}/solve`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json'
-      },
-      data: {
-        algorithm,
-        grid: grid.map(row => row.map(value => value ?? 0))
-      }
-    });
-    
-    const data = response.data;
-    if (!data) {
-      console.error('Invalid API response:', data);
-      throw new Error('Invalid API response');
-    }
-
-    return { 
-      solved_grid: data.grid
-    }
-  } catch (error) {
-    console.error('Error in solving:', error);
-    throw error;
-  }
-};
+  const { data } = await axios.post(`${client}/solve`, {
+    algorithm,
+    grid: grid.map(row => row.map(value => value ?? 0))
+  })
+  return { solved_grid: data.grid }
+}

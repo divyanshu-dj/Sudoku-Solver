@@ -1,12 +1,12 @@
-
 import React, { useState, useCallback, useRef } from 'react';
 import { Upload, Image as ImageIcon } from 'lucide-react';
 
 interface ImageUploaderProps {
+  rotation: number;
   onImageUpload: (file: File | null) => void;
 }
 
-const ImageUploader = ({ onImageUpload }: ImageUploaderProps) => {
+const ImageUploader = ({ onImageUpload, rotation }: ImageUploaderProps) => {
   const [isDragging, setIsDragging] = useState(false);
   const [preview, setPreview] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -60,7 +60,7 @@ const ImageUploader = ({ onImageUpload }: ImageUploaderProps) => {
   };
 
   return (
-    <div className="mb-8 animate-fade-in animation-delay-100">
+    <div className="animate-fade-in animation-delay-100">
       <input 
         type="file" 
         ref={fileInputRef}
@@ -71,6 +71,14 @@ const ImageUploader = ({ onImageUpload }: ImageUploaderProps) => {
       
       {!preview ? (
         <div 
+          role="button"
+          tabIndex={0}
+          onKeyDown={e => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              handleClick();
+            }
+          }}
           className={`drop-area ${isDragging ? 'active' : ''}`}
           onDragOver={handleDragOver}
           onDragLeave={handleDragLeave}
@@ -89,9 +97,11 @@ const ImageUploader = ({ onImageUpload }: ImageUploaderProps) => {
             <img 
               src={preview} 
               alt="Sudoku preview" 
-              className="w-full h-auto" 
+              className="aspect-square w-full object-contain"
+              style={{ transform: `rotate(-${rotation}deg)` }}
             />
             <button 
+              aria-label="Remove photo"
               className="absolute top-2 right-2 bg-background/80 backdrop-blur-sm text-foreground p-2 rounded-full shadow-sm hover:bg-background transition-colors"
               onClick={() => {
                 setPreview(null);

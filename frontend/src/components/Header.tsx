@@ -7,7 +7,7 @@ const Header = () => {
       <div className="space-y-2 text-center max-w-2xl mx-auto">
         <h1 className="font-semibold text-4xl md:text-5xl tracking-tight">Sudoku Solver</h1>
         <p className="text-muted-foreground text-lg md:text-xl max-w-md mx-auto">
-          Upload a photo or enter the digits to solve your Sudoku.
+          Upload a puzzle or enter the clues by hand.
         </p>
       </div>
     </header>
