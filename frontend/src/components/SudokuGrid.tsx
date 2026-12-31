@@ -35,7 +35,7 @@ const SudokuGrid: React.FC<SudokuGridProps> = ({
 
   // Check if a cell is part of the original grid
   const isOriginalCell = (rowIndex: number, colIndex: number) => {
-    return originalGrid[rowIndex][colIndex] !== null;
+    return Boolean(originalGrid[rowIndex][colIndex]);
   };
 
   // Check if a cell is marked as low confidence

@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { toast } from '@/hooks/use-toast';
-import { usePredict, useSolve } from '@/api/sudokuApi';
+import { predictGrid, solveGrid, type Algorithm } from '@/api/sudokuApi';
 
 export type SudokuGrid = Array<Array<number | null>>;
 
 export const useSudokuSolver = () => {
+  const [algorithm, setAlgorithm] = useState<Algorithm>('bitmask');
   const [grid, setGrid] = useState<SudokuGrid>(
     Array(9).fill(null).map(() => Array(9).fill(null))
   );
@@ -21,8 +22,8 @@ export const useSudokuSolver = () => {
   // Cells with low confidence from the ML model
   const [lowConfidenceCells, setLowConfidenceCells] = useState<Array<[number, number]>>([]);
   
-  // Flag for whether the puzzle has been processed yet
-  const [hasProcessedImage, setHasProcessedImage] = useState(false);
+  // The grid can come from an image or be entered manually.
+  const [showGrid, setShowGrid] = useState(false);
   
   // Function to process an uploaded image
   const processImage = async (file: File) => {
@@ -30,7 +31,7 @@ export const useSudokuSolver = () => {
       setIsProcessing(true);
       
       // Call the predict function directly
-      const response = await usePredict(file);
+      const response = await predictGrid(file);
       
       const processedGrid = response.grid;
       const uncertainCells = response.lowConfidenceCells || [];
@@ -38,7 +39,7 @@ export const useSudokuSolver = () => {
       setGrid(processedGrid);
       setOriginalGrid(processedGrid.map(row => [...row]));
       setLowConfidenceCells(uncertainCells);
-      setHasProcessedImage(true);
+      setShowGrid(true);
       
       toast({
         title: "Success",
@@ -63,9 +64,13 @@ export const useSudokuSolver = () => {
       setIsSolving(true);
       
       // Call the solve function directly with the grid
-      const response = await useSolve(grid);
+      const response = await solveGrid(grid, algorithm);
       
       if (response.solved_grid) {
+        // Keep the submitted clues so Reset also works after manual corrections.
+        if (grid.some(row => row.some(value => !value))) {
+          setOriginalGrid(grid.map(row => [...row]));
+        }
         setGrid(response.solved_grid);
         toast({
           title: "Success",
@@ -75,7 +80,7 @@ export const useSudokuSolver = () => {
       } else {
         toast({
           title: "Error",
-          description: "This puzzle has no valid solution",
+          description: "No solution found. Check the digits and try again.",
           variant: "destructive",
         });
       }
@@ -106,7 +111,7 @@ export const useSudokuSolver = () => {
     setGrid(Array(9).fill(null).map(() => Array(9).fill(null)));
     setOriginalGrid(Array(9).fill(null).map(() => Array(9).fill(null)));
     setLowConfidenceCells([]);
-    setHasProcessedImage(false);
+    setShowGrid(false);
     toast({
       title: "Info",
       description: "Grid cleared",
@@ -115,12 +120,15 @@ export const useSudokuSolver = () => {
   };
   
   return {
+    algorithm,
+    setAlgorithm,
     grid,
     originalGrid,
     lowConfidenceCells,
     isProcessing,
     isSolving,
-    hasProcessedImage,
+    showGrid,
+    startManualEntry: () => setShowGrid(true),
     processImage,
     solvePuzzle,
     resetGrid,

@@ -1,17 +1,19 @@
-from fastapi import FastAPI, File, UploadFile
+from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel
-from typing import List
-import numpy as np
-import cv2
-from model.model import predict_pipeline
-# from llm.llm_predict import llm_predict
-from solver_algo.sudoku_solver_optimized import solve_sudoku
+from pydantic import BaseModel, StrictInt
+
+if __package__:
+    from .solver_algo import sudoku_solver_optimized as solver
+else:
+    from solver_algo import sudoku_solver_optimized as solver
 
 app = FastAPI()
 
+
 class SudokuGrid(BaseModel):
-    grid: List[List[int]]
+    grid: list[list[StrictInt]]
+    algorithm: solver.Algorithm = solver.DEFAULT_ALGORITHM
+
 
 origins = [
     "https://sudoku-solver-beta-navy.vercel.app",
@@ -32,6 +34,14 @@ async def root():
 
 @app.post("/predict")
 async def predict(file: UploadFile = File(...)):
+    import cv2
+    import numpy as np
+
+    if __package__:
+        from .model.model import predict_pipeline
+    else:
+        from model.model import predict_pipeline
+
     contents = await file.read()
     npimg = np.frombuffer(contents, np.uint8)
     img = cv2.imdecode(npimg, cv2.IMREAD_COLOR)
@@ -40,19 +50,17 @@ async def predict(file: UploadFile = File(...)):
         return {"error": "Invalid image"}
 
     ml_grid = predict_pipeline(img)
-    # llm_grid = llm_predict(npimg)
-    print(ml_grid)
-    # print(llm_grid)
+    if isinstance(ml_grid, str):
+        return {"error": ml_grid}
     return {"grid": ml_grid.tolist()}
 
+
 @app.post("/solve")
-async def solve(data: SudokuGrid):
+def solve(data: SudokuGrid):
     grid = data.grid
-    if not grid or any(len(row) != 9 for row in grid):
-        return {"error": "Invalid grid format"}
+    if not solver.valid_grid(grid):
+        raise HTTPException(status_code=422, detail="Invalid grid format")
 
-    if solve_sudoku(grid):
+    if solver.solve_sudoku(grid, data.algorithm):
         return {"solved": True, "grid": grid}
-    else:
-        return {"solved": False}
-
+    return {"solved": False}

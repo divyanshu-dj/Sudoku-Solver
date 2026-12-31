@@ -39,4 +39,13 @@ coverage/
 htmlcov/
 .tox/
 
-
+# C++ builds and downloaded benchmark data
+algo/cpp/sudoku
+algo/cpp/benchmark
+algo/cpp/tests
+algo/cpp/tests_sanitized
+algo/cpp/*.dSYM/
+algo/cpp/*-run/
+benchmarks/cases/top*.txt
+benchmarks/cases/hardest.txt
+benchmarks/cases/forum*.txt

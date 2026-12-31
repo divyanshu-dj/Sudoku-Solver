@@ -1,20 +1,24 @@
+from functools import cache
+from pathlib import Path
+
 from flask import Flask, request, jsonify
 import cv2
 import numpy as np
-import tensorflow as tf
-import ctypes
 from flask_cors import CORS
-from sudoku_solver_optimized import solve_sudoku
+
+if __package__:
+    from . import sudoku_solver_optimized as solver
+else:
+    import sudoku_solver_optimized as solver
 
 app = Flask(__name__)
-
 CORS(app)
 
-# Load the trained model
-model = tf.keras.models.load_model("./model/full_model.h5")
-# solver = ctypes.CDLL('./algo/lib_sudoku_solver.so')
-# solver.solve.argtypes = [ctypes.POINTER(ctypes.c_int * 9 * 9)]
-# solver.solve.restype = ctypes.c_bool
+
+@cache
+def get_model():
+    import tensorflow as tf
+    return tf.keras.models.load_model(Path(__file__).parent / "model" / "full_model.h5")
 
 
 def preprocess(img):
@@ -115,36 +119,27 @@ def predict():
 
     cells = splitcells(imagewrap_gray)
     cropped_cells = CropCell(cells)
-    grid = read_cells(cropped_cells, model)
+    grid = read_cells(cropped_cells, get_model())
     grid = np.array(grid).reshape(9, 9)
     print(grid)
     return jsonify({'grid': grid.tolist()})
 
 
-def solve_with_c(grid):
-    print(grid)
-    c_grid = (ctypes.c_int * 9 * 9)()
-    for i in range(9):
-        for j in range(9):
-            c_grid[i][j] = grid[i][j]
-    print(c_grid)
-    success = solver.solve(ctypes.byref(c_grid))
-    print(success)
-    solved = [[c_grid[i][j] for j in range(9)] for i in range(9)]
-    return solved if success else None
-
-
 @app.route('/solve', methods=['POST'])
 def solve_route():
     data = request.get_json()
-    grid = data.get('grid')
-    if not grid or any(len(row) != 9 for row in grid):
+    if not isinstance(data, dict) or not solver.valid_grid(data.get('grid')):
         return jsonify({'error': 'Invalid grid format'}), 400
 
-    if solve_sudoku(grid):
+    algorithm = data.get('algorithm', solver.DEFAULT_ALGORITHM)
+    if algorithm not in solver.ALGORITHMS:
+        return jsonify({'error': 'Unknown algorithm'}), 400
+
+    grid = data['grid']
+    if solver.solve_sudoku(grid, algorithm):
         return jsonify({'solved': True, 'grid': grid})
-    else:
-        return jsonify({'solved': False}), 200
+    return jsonify({'solved': False})
+
 
 @app.route('/')
 def home():

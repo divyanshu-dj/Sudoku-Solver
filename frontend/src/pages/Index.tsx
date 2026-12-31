@@ -11,22 +11,21 @@ const Index = () => {
   const [uploadedImage, setUploadedImage] = useState<File | null>(null);
   
   const {
+    algorithm,
+    setAlgorithm,
     grid,
     originalGrid,
     lowConfidenceCells,
     isProcessing,
     isSolving,
-    hasProcessedImage,
+    showGrid,
+    startManualEntry,
     processImage,
     solvePuzzle,
     resetGrid,
     clearGrid,
     updateGrid
   } = useSudokuSolver();
-
-  const handleImageUpload = (file: File) => {
-    setUploadedImage(file);
-  };
 
   const handleProcessImage = () => {
     if (uploadedImage) {
@@ -40,9 +39,16 @@ const Index = () => {
         <Header />
         
         <main className="space-y-8">
-          <ImageUploader onImageUpload={handleImageUpload} />
+          {(!showGrid || uploadedImage) && (
+            <fieldset disabled={isProcessing || isSolving}>
+              <ImageUploader onImageUpload={file => {
+                setUploadedImage(file);
+                if (file && showGrid) clearGrid();
+              }} />
+            </fieldset>
+          )}
           
-          {uploadedImage && !hasProcessedImage && (
+          {uploadedImage && !showGrid && (
             <div className="flex justify-center animate-fade-in">
               <Button
                 className="button-primary"
@@ -61,8 +67,19 @@ const Index = () => {
             </div>
           )}
           
-          {hasProcessedImage && (
+          {!showGrid && (
+            <div className="flex justify-center">
+              <Button variant="outline" disabled={isProcessing} onClick={startManualEntry}>
+                Enter puzzle manually
+              </Button>
+            </div>
+          )}
+
+          {showGrid && (
             <div className="space-y-6 animate-fade-in">
+              <p className="text-center text-sm text-muted-foreground">
+                Check the digits before solving. Leave unknown cells blank.
+              </p>
               <SudokuGrid
                 grid={grid}
                 originalGrid={originalGrid}
@@ -71,6 +88,20 @@ const Index = () => {
                 onGridChange={updateGrid}
               />
               
+              <label className="flex items-center justify-center gap-3 text-sm font-medium">
+                Algorithm
+                <select
+                  className="h-10 rounded-md border border-input bg-background px-3"
+                  value={algorithm}
+                  disabled={isSolving}
+                  onChange={event => setAlgorithm(event.target.value as typeof algorithm)}
+                >
+                  <option value="bitmask">Optimized bitmasking</option>
+                  <option value="mrv">Bitmasking + MRV</option>
+                  <option value="dlx">Dancing Links</option>
+                </select>
+              </label>
+
               <div className="flex flex-wrap gap-3 justify-center">
                 <Button
                   variant="default"
