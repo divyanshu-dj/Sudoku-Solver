@@ -2,7 +2,9 @@ import axios from 'axios'
 
 const client = (import.meta.env.VITE_BACKEND_URL || 'https://sudoku-solver-egtr.onrender.com').replace(/\/+$/, '')
 
-export const usePredict = async (file: File) => {
+export type Algorithm = 'bitmask' | 'mrv' | 'dlx'
+
+export const predictGrid = async (file: File) => {
   try {
     const formData = new FormData()
     formData.append('file', file)
@@ -16,7 +18,7 @@ export const usePredict = async (file: File) => {
     });
     
     const data = response.data;
-    if (!data) {
+    if (!Array.isArray(data?.grid)) {
       console.error('Invalid API response:', data);
       throw new Error('Invalid API response');
     }
@@ -31,14 +33,17 @@ export const usePredict = async (file: File) => {
   }
 };
 
-export const useSolve = async (grid: Array<Array<number | null>>) => {
+export const solveGrid = async (grid: Array<Array<number | null>>, algorithm: Algorithm) => {
   try {
     const response = await axios(`${client}/solve`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json'
       },
-      data: { grid: grid.map(row => row.map(value => value ?? 0)) }
+      data: {
+        algorithm,
+        grid: grid.map(row => row.map(value => value ?? 0))
+      }
     });
     
     const data = response.data;

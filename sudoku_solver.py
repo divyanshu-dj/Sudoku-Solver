@@ -1,113 +1,77 @@
-import time
-import copy
-from image_processor import SudokuImageProcessor
+"""Solve a grid from text, an image file or the camera."""
 
-# Backtracking Sudoku Solver
-def is_valid_move(board, row, col, num):
-    # Check if the number is not in the current row, column, and 3x3 subgrid
-    for i in range(9):
-        if board[row][i] == num or board[i][col] == num:
-            return False
-        if board[row//3*3 + i//3][col//3*3 + i%3] == num:
-            return False
-    return True
+import argparse
+from time import perf_counter
 
-def solve_sudoku(board):
-    for row in range(9):
-        for col in range(9):
-            if board[row][col] == 0:
-                for num in range(1, 10):
-                    if is_valid_move(board, row, col, num):
-                        board[row][col] = num
-                        if solve_sudoku(board):
-                            return True
-                        board[row][col] = 0
-                return False
-    return True
+from backend_fastAPI.solver_algo.sudoku_solver_optimized import (
+    ALGORITHMS, DEFAULT_ALGORITHM, solve_sudoku,
+)
 
 
-def solve_and_time(board):
-        """
-        Solve the Sudoku puzzle and measure execution time
-        """
-        # Create a deep copy of the board to preserve original input
-        board_copy = copy.deepcopy(board)
-        
-        print("\nInput Puzzle:")
-        for row in board_copy:
-            print(row)
-        
-        start_time = time.time()
-        
-        # Attempt to solve
-        if solve_sudoku(board_copy):
-            end_time = time.time()
-            
-            print("\nSolved Puzzle:")
-            for row in board_copy:
-                print(row)
-            
-            print(f"Execution Time: {end_time - start_time:.4f} seconds")
-            
-            return board_copy
-        else:
-            print("No solution exists for this Sudoku puzzle.")
-            return None
+def solve_and_time(board, algorithm=DEFAULT_ALGORITHM):
+    result = [row[:] for row in board]
+    start = perf_counter()
+    solved = solve_sudoku(result, algorithm)
+    elapsed = perf_counter() - start
+    if not solved:
+        print("No solution exists for this Sudoku puzzle.")
+        return None
+    for row in result:
+        print(*row)
+    print(f"{algorithm} solved the puzzle in {elapsed * 1000:.3f} ms")
+    return result
+
+
+def read_image(path):
+    import cv2
+    from backend_fastAPI.model.model import predict_pipeline
+
+    if path is None:
+        camera = cv2.VideoCapture(0)
+        try:
+            ok, image = camera.read()
+            if not ok:
+                raise ValueError("Could not capture a frame")
+        finally:
+            camera.release()
+    else:
+        image = cv2.imread(path)
+        if image is None:
+            raise ValueError(f"Could not read image {path}")
+    grid = predict_pipeline(image)
+    if isinstance(grid, str):
+        raise ValueError(grid)
+    return grid.tolist()
+
 
 def main():
-    # Initialize the image processor and solver
-    processor = SudokuImageProcessor()
-    
-    # Choose image source
-    print("Select Sudoku Image Source:")
-    print("1. Upload Image")
-    print("2. Capture from Camera")
-    
-    choice = input("Enter your choice (1/2): ")
-    
-    # Get Sudoku board from image
-    if choice == '1':
-        board = processor.upload_image()
-    elif choice == '2':
-        board = processor.capture_image()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--algorithm", choices=ALGORITHMS, default=DEFAULT_ALGORITHM)
+    source = parser.add_mutually_exclusive_group()
+    source.add_argument("--grid", help="81 digits, using 0 or . for blanks")
+    source.add_argument("--image", help="Path to a Sudoku photo")
+    source.add_argument("--camera", action="store_true", help="Capture a frame from the default camera")
+    args = parser.parse_args()
+
+    if args.grid is not None:
+        digits = args.grid.replace(".", "0")
+        if len(digits) != 81 or any(c not in "0123456789" for c in digits):
+            parser.error("Expected 81 digits or periods")
+        board = [list(map(int, digits[i:i + 9])) for i in range(0, 81, 9)]
     else:
-        print("Invalid choice!")
-        return
-    
-    # Solve the puzzle if board is successfully extracted
-    if board:
-        # Validate board (ensure it's a 9x9 grid)
-        if len(board) != 9 or any(len(row) != 9 for row in board):
-            print("Invalid Sudoku board. Must be a 9x9 grid.")
-            return
-        
-        # Solve the puzzle
-        solved_board = solve_and_time(board)
-        
-        # Optional: Validate solution
-        if solved_board:
-            print("\nSolution Verification:")
-            print("Sudoku puzzle solved successfully!")
-    else:
-        print("Failed to extract Sudoku board from image.")
+        path = args.image
+        if path is None and not args.camera:
+            choice = input("1. Image file\n2. Camera\nChoose 1 or 2: ").strip()
+            if choice == "1":
+                path = input("Image path: ").strip()
+            elif choice != "2":
+                parser.error("Invalid choice")
+        try:
+            board = read_image(path)
+        except ValueError as error:
+            parser.error(str(error))
+    return 0 if solve_and_time(board, args.algorithm) else 1
+
 
 if __name__ == "__main__":
-    main()
-
-
-
-# Solve and time each puzzle
-# for level, puzzle in enumerate(puzzles, start=1):
-    # print(f"\nInput Puzzle:")
-    # for row in puzzle:
-    #     print(row)
-
-    # start_time = time.time()
-    # if solve_sudoku(board):
-    #     end_time = time.time()
-    #     print(f"\nSolved Puzzle")
-    #     for row in board:
-    #         print(row)
-    #     print(f"Execution Time: {end_time - start_time:.4f} seconds")
-    # else:
-    #     print("No solution exists")
+    raise SystemExit(main())

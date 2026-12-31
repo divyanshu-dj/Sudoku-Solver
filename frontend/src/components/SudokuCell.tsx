@@ -127,7 +127,7 @@ const SudokuCell: React.FC<SudokuCellProps> = ({
 
   // Handle direct clicks and touch input
   const handleClick = () => {
-    if (!isOriginal && !isLoading && inputRef.current) {
+    if (!isLoading && inputRef.current) {
       inputRef.current.focus();
     }
   };
@@ -142,7 +142,7 @@ const SudokuCell: React.FC<SudokuCellProps> = ({
         isFocused && 'bg-sudoku-cell-active',
         isLowConfidence && 'bg-sudoku-cell-highlight',
         isLoading && 'animate-pulse-subtle',
-        !isOriginal && !isLoading && 'cursor-text'
+        !isLoading && 'cursor-text'
       )}
       onClick={handleClick}
     >
@@ -162,7 +162,7 @@ const SudokuCell: React.FC<SudokuCellProps> = ({
           isOriginal ? 'sudoku-original font-bold' : 'text-blue-600',
           isLoading && 'opacity-50'
         )}
-        readOnly={isOriginal || isLoading}
+        readOnly={isLoading}
         disabled={isLoading}
         aria-label={`Row ${rowIndex + 1}, Column ${colIndex + 1}`}
       />
