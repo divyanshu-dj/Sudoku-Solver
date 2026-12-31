@@ -1,7 +1,6 @@
 import axios from 'axios'
 
-// const client = 'http://127.0.0.1:8000'
-const client = 'https://sudoku-solver-egtr.onrender.com'
+const client = (import.meta.env.VITE_BACKEND_URL || 'https://sudoku-solver-egtr.onrender.com').replace(/\/+$/, '')
 
 export const usePredict = async (file: File) => {
   try {
@@ -39,7 +38,7 @@ export const useSolve = async (grid: Array<Array<number | null>>) => {
       headers: {
         'Content-Type': 'application/json'
       },
-      data: { grid }
+      data: { grid: grid.map(row => row.map(value => value ?? 0)) }
     });
     
     const data = response.data;

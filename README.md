@@ -1,167 +1,76 @@
-# 🧩 Sudoku Solver AI Web App
+# Sudoku Solver
 
-A full-stack web application that predicts Sudoku puzzles from images and solves them instantly!  
-Built with **React**, **Flask**, **TensorFlow**, and sudoku solver algo written in C, C++, Python.
+Turn a photo of a Sudoku into an editable grid. OpenCV locates the puzzle, a TensorFlow model reads the digits, and a Python solver fills the remaining cells once you confirm the clues.
 
----
+[Open the app](https://sudoku-solver-beta-navy.vercel.app/) · [Download the example puzzle](https://raw.githubusercontent.com/divyanshu-dj/Sudoku-Solver/main/images/5.jpg) · [Check the example grid](images/5.json)
 
-## 🚀 Tech Stack
-- **Frontend**: React + TypeScript + Tanstack + Axios + Tailwind + Vite
-- **Backend**: Flask
-- **Machine Learning**: TensorFlow (CNN for digit recognition), OpenCV, Python, Numpy
-- **Sudoku Solver**: C (fastest)(under 10ms), C++, Python(slowest)(under 200ms)
+## Try a puzzle
 
----
+1. Upload the example image or drag a clear photo onto the page. The hosted API may need time to wake up.
+2. Compare the grid with the photo. Select a cell and type a digit to correct it. Use the arrow keys to move and Backspace to clear a cell.
+3. Select **Solve Puzzle**. If the grid has no solution, check for misread digits before trying again.
 
-## ✨ Features
-- Upload a photo of a Sudoku puzzle.
-- Automatic detection and isolation of the Sudoku grid using OpenCV.
-- ML model (CNN) predicts each digit from the uploaded image.
-- Users can correct any mistakes made by the model predictions.
-- Solve the puzzle instantly using optimized solving algorithms.
-- Integrated a fast C-based backtracking solver for enhanced performance.
-- Built an end-to-end pipeline from image upload to solution generation.
-- Combined machine learning predictions with traditional solving techniques to maximize accuracy.
-- Fast, responsive, and user-friendly interface built with React.
+<details>
+<summary>Check the clues in the sample photo</summary>
 
+<img src="images/5.jpg" width="280" alt="Sudoku example with printed clues" />
 
----
+The model can confuse 6, 8 and 9. The example has a 6 in the top right corner. Check the two digits at the end of row five as well. Each dot below represents an empty square.
 
-## 📂 Project Structure
-```
-/algo
-    ├── sudoku_solver.c, .cpp, .go, .py
-    └── lib_sudoku_solver.so
-
-/backend
-    ├── app.py
-    ├── sudoku_solver_optimized.py
-    └── model/full_model.h5
-
-/frontend
-    ├── src/
-    ├── public/
-    └── package.json
-
-/images
-    └── sample Sudoku images
-
-sudoku_solver.py
-.gitignore
-README.md
+```text
+2 . 5 | . . 7 | . . 6
+4 . . | 9 6 . | . 2 .
+. . . | . 8 . | . 4 5
+------+-------+------
+9 8 . | . 7 4 | . . .
+5 7 . | 8 . 2 | . 6 9
+. . . | 6 3 . | . 5 7
+------+-------+------
+7 5 . | . 2 . | . . .
+. 6 . | . 5 1 | . . 2
+3 . . | 4 . . | 5 . 8
 ```
 
----
+</details>
 
-## ⚙️ How It Works
-1. User uploads an image of a Sudoku puzzle.
-2. Backend processes the image using OpenCV to detect the Sudoku grid.
-3. Each cell is fed into a CNN model to recognize digits.
-4. User verifies/corrects the detected digits.
-5. The corrected grid is sent back to the backend.
-6. Backend solves the Sudoku using a fast C library.
-7. Solution is displayed to the user.
+## How it works
 
----
+- [Image processing](backend_fastAPI/model/model.py) straightens the grid, splits it into 81 cells and sends them to the digit classifier in a batch.
+- [The React editor](frontend/src/components/SudokuGrid.tsx) lets you review the predictions before sending the corrected grid to the API.
+- [The Python solver](backend_fastAPI/solver_algo/sudoku_solver_optimized.py) tracks candidates with bit masks, propagates constraints and backtracks when a choice leads to a contradiction.
 
-## 📦 Setup Instructions
+The [FastAPI app](backend_fastAPI/main.py) uses the trained model in `backend_fastAPI/model/`. The [Flask version](backend_flask) and [standalone algorithm experiments](algo) are separate implementations. The FastAPI path requires no C compilation.
 
-### 1. Clone the Repository
-```bash
-git clone https://github.com/your-username/sudoku-solver.git
-cd sudoku-solver
+## Local setup
+
+Use Python 3.11 on Linux for the pinned backend dependencies, plus Node.js and npm for the frontend.
+
+```sh
+git clone https://github.com/divyanshu-dj/Sudoku-Solver.git
+cd Sudoku-Solver/backend_fastAPI
+python3.11 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python -m uvicorn main:app --host 127.0.0.1 --port 8000
 ```
 
----
+In a second terminal, start from the repository root.
 
-### 2. Backend Setup (Flask)
-- Navigate to the backend:
-```bash
-cd backend
-```
-
-- Create a virtual environment and install dependencies:
-```bash
-python -m venv venv
-source venv/bin/activate  # On Windows: venv\Scripts\activate
-pip install -r requirements.txt
-```
-
-- Compile the C Sudoku Solver:
-```bash
-gcc -shared -o ../algo/lib_sudoku_solver.so -fPIC ../algo/sudoku_solver.c
-```
-
-- Ensure the trained TensorFlow model exists at:
-```
-backend/model/full_model.h5
-```
-
-- Start the Flask server:
-```bash
-python app.py
-```
-
----
-
-### 3. Frontend Setup (React)
-- Navigate to the frontend:
-```bash
+```sh
 cd frontend
+npm ci
+VITE_BACKEND_URL=http://127.0.0.1:8000 npm run dev
 ```
 
-- Install frontend dependencies:
-```bash
-npm install
+Open [localhost:8080](http://localhost:8080), the development origin allowed by the API. Without `VITE_BACKEND_URL` the frontend uses the hosted API.
+
+## Test the API
+
+Run these commands from the repository root. The first sends a photo for recognition. The second sends the verified clues to test the solver independently.
+
+```sh
+curl -F 'file=@images/5.jpg' http://127.0.0.1:8000/predict
+curl -H 'Content-Type: application/json' --data-binary @images/5.json http://127.0.0.1:8000/solve
 ```
 
-- Create a `.env` file:
-```bash
-VITE_BACKEND_URL=http://localhost:5000
-```
-
-- Start the React development server:
-```bash
-npm run dev
-```
-
----
-
-## 🛠 API Endpoints
-
-| Endpoint | Method | Description |
-|:---------|:-------|:------------|
-| `/predict` | POST | Upload an image, returns predicted Sudoku grid |
-| `/solve`   | POST | Submit corrected Sudoku grid, returns solved grid |
-| `/`        | GET  | Health check (returns "Hello World!") |
-
----
-
-## 📸 Screenshots
-> _Coming soon!_  
-> (You can add UI screenshots or a GIF demo here for better visibility!)
-
----
-
-## 🧠 Future Improvements
-- Better digit recognition with enhanced data augmentation.
-- Add animated solving visualization.
-- Deploy live version (Frontend on Vercel, Backend on Render).
-- Add dark/light mode toggle on frontend.
-
----
-
-## 🙏 Acknowledgements
-- [TensorFlow](https://www.tensorflow.org/) for machine learning.
-- [OpenCV](https://opencv.org/) for image processing.
-- [Flask](https://flask.palletsprojects.com/) for the backend server.
-- [React](https://react.dev/) for building the frontend.
-
----
-
-## 📜 License
-This project is licensed under the MIT License - feel free to use and modify it.
-
----
-
-# ✨ Thank You for Checking Out Sudoku Solver AI Web App! ✨
+`POST /predict` returns a 9 × 9 grid. `POST /solve` expects the same shape with zeroes for empty cells. A successful response contains `"solved": true` and the completed grid. The first solved row for the sample is `2 3 5 1 4 7 9 8 6`.
