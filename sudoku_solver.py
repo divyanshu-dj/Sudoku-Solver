@@ -3,6 +3,7 @@
 import argparse
 from time import perf_counter
 
+from backend_fastAPI.vision.reader import DEFAULT_VERSION, predict
 from backend_fastAPI.solver_algo.sudoku_solver_optimized import (
     ALGORITHMS, DEFAULT_ALGORITHM, solve_sudoku,
 )
@@ -22,9 +23,8 @@ def solve_and_time(board, algorithm=DEFAULT_ALGORITHM):
     return result
 
 
-def read_image(path):
+def read_image(path, version=DEFAULT_VERSION):
     import cv2
-    from backend_fastAPI.model.model import predict_pipeline
 
     if path is None:
         camera = cv2.VideoCapture(0)
@@ -38,15 +38,21 @@ def read_image(path):
         image = cv2.imread(path)
         if image is None:
             raise ValueError(f"Could not read image {path}")
-    grid = predict_pipeline(image)
-    if isinstance(grid, str):
-        raise ValueError(grid)
-    return grid.tolist()
+    result = predict(image, version)
+    print(f"Clues read with {version.upper()}")
+    for row in result["grid"]:
+        print(" ".join(str(digit or ".") for digit in row))
+    for tip in result.get("suggestions", []):
+        print(f"Check row {tip['row']+1}, column {tip['col']+1}. "
+              f"Read {tip['previous']}, possibly {tip['digit']}.")
+    return result["grid"]
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--algorithm", choices=ALGORITHMS, default=DEFAULT_ALGORITHM)
+    parser.add_argument("--vision", choices=("v1", "v2"), default=DEFAULT_VERSION,
+                        help="Photo reader for --image or --camera (default v2)")
     source = parser.add_mutually_exclusive_group()
     source.add_argument("--grid", help="81 digits, using 0 or . for blanks")
     source.add_argument("--image", help="Path to a Sudoku photo")
@@ -67,7 +73,7 @@ def main():
             elif choice != "2":
                 parser.error("Invalid choice")
         try:
-            board = read_image(path)
+            board = read_image(path, args.vision)
         except ValueError as error:
             parser.error(str(error))
     return 0 if solve_and_time(board, args.algorithm) else 1

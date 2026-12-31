@@ -140,7 +140,7 @@ const SudokuCell: React.FC<SudokuCellProps> = ({
         'sudoku-cell relative',
         isInHighlightedBox && 'bg-sudoku-cell/70',
         isFocused && 'bg-sudoku-cell-active',
-        isLowConfidence && 'bg-sudoku-cell-highlight',
+        isLowConfidence && 'bg-amber-100 ring-1 ring-inset ring-amber-500',
         isLoading && 'animate-pulse-subtle',
         !isLoading && 'cursor-text'
       )}
@@ -164,7 +164,7 @@ const SudokuCell: React.FC<SudokuCellProps> = ({
         )}
         readOnly={isLoading}
         disabled={isLoading}
-        aria-label={`Row ${rowIndex + 1}, Column ${colIndex + 1}`}
+        aria-label={`Row ${rowIndex + 1}, Column ${colIndex + 1}${isLowConfidence ? ", check digit" : ""}`}
       />
     </div>
   );
