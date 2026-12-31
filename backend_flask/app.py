@@ -11,6 +11,8 @@ if __package__:
 else:
     import sudoku_solver_optimized as solver
 
+from backend_fastAPI.vision import reader
+
 app = Flask(__name__)
 CORS(app)
 
@@ -96,13 +98,19 @@ def predict():
     if 'file' not in request.files:
         return jsonify({'error': 'No file provided'}), 400
     
-    file = request.files['file']
-    npimg = np.frombuffer(file.read(), np.uint8)
-    img = cv2.imdecode(npimg, cv2.IMREAD_COLOR)
-    # img = cv2.imread('../images/5.jpg')
-    if img is None:
-        return jsonify({'error': 'Invalid image'}), 400
+    version = request.form.get('version', reader.DEFAULT_VERSION)
+    try:
+        img = reader.decode(request.files['file'].read())
+        if version != 'v1':
+            return jsonify(reader.predict(img, version))
+    except ValueError as error:
+        return jsonify({'error': str(error)}), 400
 
+    return predict_v1(img)
+
+
+def predict_v1(img):
+    """Keep the original Flask model available independently of FastAPI V1."""
     threshold = preprocess(img)
     contours, _ = cv2.findContours(threshold, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
     biggest, maxArea = main_outline(contours)
@@ -121,8 +129,7 @@ def predict():
     cropped_cells = CropCell(cells)
     grid = read_cells(cropped_cells, get_model())
     grid = np.array(grid).reshape(9, 9)
-    print(grid)
-    return jsonify({'grid': grid.tolist()})
+    return jsonify({"version": "v1", "grid": grid.tolist()})
 
 
 @app.route('/solve', methods=['POST'])

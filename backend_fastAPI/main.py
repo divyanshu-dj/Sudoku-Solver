@@ -1,11 +1,15 @@
-from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, StrictInt
 
-if __package__:
-    from .solver_algo import sudoku_solver_optimized as solver
-else:
-    from solver_algo import sudoku_solver_optimized as solver
+if not __package__:
+    # Support "uvicorn main:app" from the backend directory too.
+    import sys
+    from pathlib import Path
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from backend_fastAPI.solver_algo import sudoku_solver_optimized as solver
+from backend_fastAPI.vision import reader
 
 app = FastAPI()
 
@@ -32,27 +36,15 @@ app.add_middleware(
 async def root():
     return {"message": "Hello World"}
 
+
 @app.post("/predict")
-async def predict(file: UploadFile = File(...)):
-    import cv2
-    import numpy as np
-
-    if __package__:
-        from .model.model import predict_pipeline
-    else:
-        from model.model import predict_pipeline
-
-    contents = await file.read()
-    npimg = np.frombuffer(contents, np.uint8)
-    img = cv2.imdecode(npimg, cv2.IMREAD_COLOR)
-
-    if img is None:
-        return {"error": "Invalid image"}
-
-    ml_grid = predict_pipeline(img)
-    if isinstance(ml_grid, str):
-        return {"error": ml_grid}
-    return {"grid": ml_grid.tolist()}
+def predict(file: UploadFile = File(...), version: reader.Version = Form(reader.DEFAULT_VERSION)):
+    # FastAPI runs synchronous handlers in a worker, away from the event loop.
+    try:
+        return reader.predict(reader.decode(file.file.read()), version)
+    except ValueError as error:
+        # Retain the original endpoint's error field for existing clients.
+        return {"error": str(error)}
 
 
 @app.post("/solve")

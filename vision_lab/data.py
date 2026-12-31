@@ -1,6 +1,7 @@
 """Fetch and read Wicht's labeled photographs without extracting archive paths."""
 
 import argparse
+import json
 from hashlib import sha256
 from pathlib import Path
 import subprocess
@@ -16,6 +17,24 @@ SHA = {
     "v2_test": "0465ccf13101cd9a362395742a6fd94212290357157eaa92102353a4a07fbf98",
     "v2_mixed_test": "a900140524f926c7269e70e698de0a9a9dbb704cba5b099a388df928629f9875",
 }
+
+
+SAMPLES = Path(__file__).resolve().parents[1] / "images"
+# Hand transcriptions of the four screenshots. 5.jpg already has verified labels.
+EXAMPLES = [
+    "913000500 607000024 050080070 079000000 002090043 000004090 040001900 706009005 001006407",
+    "985401000 000030000 106000000 000500000 402009003 090063400 060010000 000306005 200080001",
+    "001702900 870000042 000040000 600050709 700010003 402080001 000060000 230000016 004503800",
+    "000900102 700300600 002000030 900008700 300010009 006500001 010000400 004009006 803006000",
+]
+
+
+def examples():
+    for i, grid in enumerate(EXAMPLES, 1):
+        img = cv2.imread(str(SAMPLES / f"{i}.png"))
+        yield "repo", str(i), "development", img, np.array([int(d) for d in grid if d.isdigit()])
+    yield ("repo", "5", "development", cv2.imread(str(SAMPLES / "5.jpg")),
+           np.array(json.loads((SAMPLES / "5.json").read_text())["grid"]).ravel())
 
 
 def download(folder):
